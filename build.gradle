@@ -1,0 +1,8 @@
+plugins { id 'java' }
+group = 'gg.valkyria'
+version = '0.1.0'
+repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository/maven-public/' } }
+dependencies { compileOnly "io.papermc.paper:paper-api:${findProperty('paperApiVersion') ?: '1.21.11-R0.1-SNAPSHOT'}" }
+java { toolchain { languageVersion = JavaLanguageVersion.of((findProperty('compileJavaVersion') ?: '21') as int) } }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = (findProperty('bytecodeJavaVersion') ?: '21') as int }
+jar { archiveFileName = 'ValkyriaFP_1.21.11-26.3.jar' }

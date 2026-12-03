@@ -1,0 +1,11 @@
+name: ValkyriaFP
+version: 0.1.0
+main: gg.valkyria.fp.ValkyriaFP
+api-version: '1.21'
+commands:
+  fp:
+    description: Manage labelled simulated characters
+    permission: valkyriafp.admin
+permissions:
+  valkyriafp.admin:
+    default: op

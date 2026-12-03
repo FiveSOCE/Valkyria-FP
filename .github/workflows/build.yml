@@ -1,0 +1,49 @@
+name: Build ValkyriaFP
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10'
+      - run: gradle clean build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ValkyriaFP
+          path: build/libs/*.jar
+  modern:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.1.0'
+      - run: gradle clean compileJava -PpaperApiVersion=26.3.build.264-stable -PcompileJavaVersion=25 -PbytecodeJavaVersion=25 --stacktrace
+  publish:
+    needs: [baseline, modern]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ValkyriaFP
+          path: release
+      - run: |
+          gh release create valkyria-modern-1.21.11-26.3 release/*.jar --target "$GITHUB_SHA" --title "ValkyriaFP 0.1.0" --notes "Experimental labelled NPC build. Not runtime tested." --prerelease || gh release upload valkyria-modern-1.21.11-26.3 release/*.jar --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
