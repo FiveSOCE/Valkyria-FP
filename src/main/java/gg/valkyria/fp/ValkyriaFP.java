@@ -1,9 +1,6 @@
 package gg.valkyria.fp;
 
 import java.util.*;
-import net.citizensnpcs.api.CitizensAPI;
-import net.citizensnpcs.api.npc.NPC;
-import net.citizensnpcs.api.trait.trait.Equipment;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.ConfigurationSection;
@@ -15,12 +12,15 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class ValkyriaFP extends JavaPlugin implements Listener {
-    private final Map<String,NPC> actors = new HashMap<>();
+    private final Map<String,NativeActor> actors = new HashMap<>();
     private final Map<String,UUID> editors = new HashMap<>();
     private final String prefix = "§5§lValkyria §8>> §r";
     private boolean ready;
+    private final Set<UUID> viewers=new HashSet<>();
+    private NativeRenderer renderer;
     @Override public void onEnable() {
         saveDefaultConfig();
+        renderer=new NativeRenderer(this);
         getServer().getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskLater(this,()->{
             ready=true;
@@ -31,9 +31,10 @@ public final class ValkyriaFP extends JavaPlugin implements Listener {
     @Override public void onDisable(){
         for(Player p:Bukkit.getOnlinePlayers())
             if(p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)p.closeInventory();
-        actors.values().forEach(NPC::destroy);
+        actors.values().forEach(renderer::destroy);
         actors.clear();
         ready=false;
+        viewers.clear();
     }
     private ConfigurationSection chars(){
         ConfigurationSection s=getConfig().getConfigurationSection("characters");
@@ -42,34 +43,32 @@ public final class ValkyriaFP extends JavaPlugin implements Listener {
     private String field(String id,String key,String def){return chars().getString(id+"."+key,def);}
     private String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private String display(String id){
-        return color("&7[NPC] &r"+field(id,"rank","")+"&r "+field(id,"name",id)+" &r"+field(id,"tag",""));
+        return color(field(id,"rank","")+"&r "+field(id,"name",id)+" &r"+field(id,"tag",""));
     }
-    private void removeActor(String id){NPC n=actors.remove(id);if(n!=null)n.destroy();}
+    private void removeActor(String id){NativeActor n=actors.remove(id);if(n!=null)renderer.destroy(n);}
     private void refresh(){
         if(!ready)return;
         for(String id:new ArrayList<>(actors.keySet()))
-            if(!chars().getBoolean(id+".enabled") || !actors.get(id).isSpawned())removeActor(id);
+            if(!chars().getBoolean(id+".enabled"))removeActor(id);
         for(String id:chars().getKeys(false)){
-            if(!chars().getBoolean(id+".enabled")||actors.containsKey(id))continue;
+            if(!chars().getBoolean(id+".enabled"))continue;
             Location loc=chars().getLocation(id+".location");
-            if(loc==null||loc.getWorld()==null||!loc.getWorld().isChunkLoaded(loc.getBlockX()>>4,loc.getBlockZ()>>4))continue;
-            NPC n=CitizensAPI.getTemporaryNPCRegistry().createNPC(EntityType.PLAYER,display(id));
-            n.setProtected(true);
-            try {
-                if(!n.spawn(loc)){n.destroy();continue;}
-                apply(id,n);
-                actors.put(id,n);
-            }catch(RuntimeException ex){n.destroy();getLogger().warning("Could not spawn "+id+": "+ex.getMessage());}
+            if(loc==null||loc.getWorld()==null)continue;
+            NativeActor actor=actors.get(id);
+            if(actor==null){
+                try{
+                    ItemStack[] gear=new ItemStack[6];
+                    for(int i=0;i<6;i++)gear[i]=item(id,36+i);
+                    actor=renderer.create(id,field(id,"name",id),display(id),loc,gear);
+                    actors.put(id,actor);
+                }catch(Exception ex){renderer.report(ex);continue;}
+            }
+            renderer.sync(actor,viewers);
         }
     }
     private ItemStack item(String id,int i){
         ItemStack s=chars().getItemStack(id+".inventory."+i);
         return s==null?null:s.clone();
-    }
-    private void apply(String id,NPC n){
-        Equipment eq=n.getOrAddTrait(Equipment.class);
-        Equipment.EquipmentSlot[] slots={Equipment.EquipmentSlot.HELMET,Equipment.EquipmentSlot.CHESTPLATE,Equipment.EquipmentSlot.LEGGINGS,Equipment.EquipmentSlot.BOOTS,Equipment.EquipmentSlot.HAND,Equipment.EquipmentSlot.OFF_HAND};
-        for(int i=0;i<slots.length;i++)eq.set(slots[i],item(id,36+i));
     }
     private void changed(String id){
         saveConfig();removeActor(id);refresh();
@@ -169,6 +168,10 @@ public final class ValkyriaFP extends JavaPlugin implements Listener {
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] a){
         if(!s.hasPermission("valkyriafp.admin"))return true;
         if(a.length==0&&s instanceof Player p){list(p);return true;}
+        if(a.length==1&&a[0].equalsIgnoreCase("film")&&s instanceof Player p){
+            if(!viewers.add(p.getUniqueId()))viewers.remove(p.getUniqueId());
+            p.sendMessage(prefix+"Cinematic preview "+(viewers.contains(p.getUniqueId())?"enabled":"disabled"));refresh();return true;
+        }
         if(a.length==1&&a[0].equalsIgnoreCase("list")){s.sendMessage(prefix+String.join(", ",chars().getKeys(false)));return true;}
         if(a.length>=2&&a[1].matches("[A-Za-z0-9_]{1,16}")){
             String id=a[1],op=a[0].toLowerCase(Locale.ROOT);
@@ -179,6 +182,7 @@ public final class ValkyriaFP extends JavaPlugin implements Listener {
                 if(!chars().contains(id)){s.sendMessage(prefix+"Unknown NPC.");return true;}
                 if(editors.containsKey(id)){s.sendMessage(prefix+"Close the inventory editor first.");return true;}
                 switch(op){
+                    case "swing":if(actors.containsKey(id))renderer.swing(actors.get(id));return true;
                     case "edit":if(s instanceof Player p)edit(p,id);return true;
                     case "inventory":if(s instanceof Player p)inventory(p,id);return true;
                     case "remove":chars().set(id,null);break;
@@ -195,6 +199,6 @@ public final class ValkyriaFP extends JavaPlugin implements Listener {
             }
             changed(id);s.sendMessage(prefix+"Character saved.");return true;
         }
-        s.sendMessage(prefix+"/fp create|edit|inventory|remove|show|hide|move <id>; /fp name|rank|tag <id> <value>");return true;
+        s.sendMessage(prefix+"/fp film (toggle private preview), /fp swing <id>; /fp create|edit|inventory|remove|show|hide|move <id>; /fp name|rank|tag <id> <value>");return true;
     }
 }

@@ -1,11 +1,10 @@
 name: ValkyriaFP
-version: 0.2.0
+version: 0.3.0
 main: gg.valkyria.fp.ValkyriaFP
 api-version: '1.21'
-depend: [Citizens]
 commands:
   fp:
-    description: Manage simulated NPC characters
+    description: Manage cinematic actors
     permission: valkyriafp.admin
 permissions:
   valkyriafp.admin:

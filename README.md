@@ -1,22 +1,20 @@
-# ValkyriaFP 0.2.0
-
-Experimental labelled simulated characters. Requires Citizens compatible with the installed Paper version. The plugin uses Citizens temporary player NPCs and keeps character settings in its own config. Real player counts are not inflated.
+# ValkyriaFP 0.3.0
+Experimental standalone cinematic actor tool. Paper only; no Citizens or ProtocolLib. Actors are packet-only, unlisted, and visible only to authorized administrators who opt into /fp film. No changes to real player counts or public TAB.
 
 ## Commands
-- /fp : character management GUI
-- /fp create <id> : create at your location
-- /fp edit <id> : edit character
-- /fp inventory <id> : edit 36 stored item templates plus six equipment slots
+- /fp : editor
+- /fp film : toggle private cinematic preview
+- /fp create <id>
+- /fp edit <id>
+- /fp inventory <id>
 - /fp name <id> <username>
 - /fp rank <id> <prefix>
 - /fp tag <id> <tag>
-- /fp show|hide|remove|move <id>
+- /fp show|hide|remove|move|swing <id>
 - /fp list
 
-Rank/tag support ampersand colour codes; use none to clear. Rank and tag are display strings, not actual LuckPerms groups or ValkyriaTags assignments. Inventory editor copies the administrator's held item into a slot with left click, clears it with right click. Items are templates, never given back or transferred to players. Slots 37–42 are helmet, chestplate, leggings, boots, main hand, off hand.
+All character settings persist in config.yml. Inventory templates are copied from the held item with left click and cleared with right click; slots 37–42 represent helmet, chestplate, leggings, boots, main hand, off hand. Rank/tag strings accept ampersand colours. Rank/tag are stored and passed to the profile display component; overhead formatting is not yet implemented. Default client skin is used without forcing a particular texture.
 
-Citizens renders the full player model using its default skin handling. The exact generic skin is not forced. NPC labels remain visible. TAB integration and movement scheduling remain outstanding. No runtime verification yet.
-
-Permission: valkyriafp.admin (OP by default).
-
+## Status
+Native Mojang-mapped reflective packet adapter is experimental. API compilation is not proof of runtime packet compatibility; both 1.21.11 and 26.3 require live testing. Renderer fails closed with a logged diagnostic when mappings differ. Movement paths, scene replay and public integration are not implemented.
 [Build status](https://github.com/FiveSOCE/Valkyria-FP/actions)
